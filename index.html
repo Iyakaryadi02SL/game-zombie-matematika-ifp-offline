@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Zombie Math Shooter Offline</title>
+
+<style>
+body{
+    margin:0;
+    font-family:"Comic Sans MS", Arial;
+    overflow:hidden;
+    background:#000;
+}
+
+/* BACKGROUND LAYAR */
+#game{
+    width:100vw;
+    height:100vh;
+    background:
+      radial-gradient(circle at top, #2c3e50, #000),
+      linear-gradient(#1b5e20, #000);
+    position:relative;
+    color:white;
+}
+
+/* MENU */
+#menu{
+    position:absolute;
+    inset:0;
+    background:rgba(0,0,0,0.85);
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    z-index:10;
+}
+
+select, button{
+    font-size:22px;
+    padding:12px 18px;
+    margin:6px;
+    border-radius:12px;
+    border:none;
+}
+
+button{
+    background:#2ecc71;
+    font-weight:bold;
+}
+
+/* HUD */
+#hud{
+    position:absolute;
+    top:10px;
+    left:10px;
+    background:rgba(0,0,0,0.6);
+    padding:10px;
+    border-radius:12px;
+    font-size:18px;
+}
+
+/* CONTROL */
+#controls{
+    position:absolute;
+    top:10px;
+    right:10px;
+}
+
+#controls button{
+    background:#f1c40f;
+    margin-bottom:5px;
+}
+
+/* SOAL */
+#question{
+    position:absolute;
+    bottom:160px;
+    width:100%;
+    text-align:center;
+    font-size:32px;
+    background:rgba(0,0,0,0.7);
+    padding:10px;
+}
+
+/* ZOMBIE */
+.zombie{
+    position:absolute;
+    font-size:70px;
+    animation:shake 0.8s infinite;
+}
+
+@keyframes shake{
+    0%{transform:translateX(0);}
+    50%{transform:translateX(6px);}
+    100%{transform:translateX(0);}
+}
+
+/* TOMBOL TEMBAK */
+#shootPanel{
+    position:absolute;
+    bottom:10px;
+    width:100%;
+    display:flex;
+    justify-content:center;
+    gap:12px;
+}
+
+.shootBtn{
+    width:90px;
+    height:70px;
+    font-size:26px;
+    border-radius:14px;
+    background:#e74c3c;
+    color:white;
+}
+
+/* CREDIT */
+#credit{
+    position:absolute;
+    bottom:5px;
+    right:10px;
+    font-size:12px;
+    opacity:0.8;
+}
+</style>
+</head>
+
+<body>
+<div id="game">
+
+<!-- MENU -->
+<div id="menu">
+    <h1>🧟‍♂️ ZOMBIE MATH SHOOTER 🧟‍♂️</h1>
+
+    <label>Pilih Kelas</label>
+    <select id="kelas">
+        <option value="1">Kelas 1</option>
+        <option value="2">Kelas 2</option>
+        <option value="3">Kelas 3</option>
+        <option value="4">Kelas 4</option>
+        <option value="5">Kelas 5</option>
+        <option value="6">Kelas 6</option>
+    </select>
+
+    <label>Mode</label>
+    <select id="mode">
+        <option value="latihan">Latihan</option>
+        <option value="ujian">Ujian</option>
+    </select>
+
+    <button onclick="startGame()">▶ MULAI GAME</button>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+    ❤️ Nyawa: <span id="life">3</span><br>
+    ⭐ Skor: <span id="score">0</span>
+</div>
+
+<!-- CONTROL -->
+<div id="controls">
+    <button onclick="pauseGame()">⏸</button><br>
+    <button onclick="resumeGame()">▶</button><br>
+    <button onclick="restartGame()">🔄</button>
+</div>
+
+<div id="question"></div>
+<div id="shootPanel"></div>
+
+<div id="credit">
+    Dibuat oleh <b>Karyadi</b><br>
+    SDN 02 Sungai Laur
+</div>
+
+</div>
+
+<script>
+/* AUDIO OFFLINE (WEB AUDIO) */
+const audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+let bgOsc, bgGain;
+
+function playMusic(){
+    bgOsc = audioCtx.createOscillator();
+    bgGain = audioCtx.createGain();
+    bgOsc.type = "sawtooth";
+    bgOsc.frequency.value = 90;
+    bgGain.gain.value = 0.03;
+    bgOsc.connect(bgGain).connect(audioCtx.destination);
+    bgOsc.start();
+}
+
+function stopMusic(){
+    if(bgOsc){ bgOsc.stop(); }
+}
+
+function shotSound(){
+    let o = audioCtx.createOscillator();
+    let g = audioCtx.createGain();
+    o.type="square";
+    o.frequency.value=400;
+    g.gain.value=0.1;
+    o.connect(g).connect(audioCtx.destination);
+    o.start();
+    o.stop(audioCtx.currentTime+0.1);
+}
+
+/* GAME LOGIC */
+let score=0, life=3, answer=0;
+let gameOn=false, timer;
+let maxNumber=10, spawnSpeed=2000;
+let zombie=null;
+
+function startGame(){
+    document.getElementById("menu").style.display="none";
+    score=0; life=3; gameOn=true;
+    setLevel();
+    newQuestion();
+    updateHUD();
+    playMusic();
+    timer=setInterval(spawnZombie, spawnSpeed);
+}
+
+function setLevel(){
+    let k=document.getElementById("kelas").value;
+    maxNumber=k*10;
+    spawnSpeed=2200-(k*200);
+}
+
+function newQuestion(){
+    let ops=["+","-","×","÷"];
+    let a=Math.floor(Math.random()*maxNumber)+1;
+    let b=Math.floor(Math.random()*maxNumber)+1;
+    let op=ops[Math.floor(Math.random()*ops.length)];
+
+    if(op==="+") answer=a+b;
+    if(op==="-"){ if(a<b)[a,b]=[b,a]; answer=a-b; }
+    if(op==="×") answer=a*b;
+    if(op==="÷"){ answer=a; a=a*b; }
+
+    document.getElementById("question").innerHTML=
+      `🎯 TEMBAK JAWABAN BENAR<br>${a} ${op} ${b} = ?`;
+
+    createButtons();
+}
+
+function createButtons(){
+    let panel=document.getElementById("shootPanel");
+    panel.innerHTML="";
+    let ops=[answer,answer+1,answer-1,answer+2];
+    ops.sort(()=>Math.random()-0.5);
+    ops.forEach(v=>{
+        let b=document.createElement("button");
+        b.className="shootBtn";
+        b.innerText=v;
+        b.onclick=()=>shoot(v);
+        panel.appendChild(b);
+    });
+}
+
+function spawnZombie(){
+    if(!gameOn) return;
+    if(zombie) zombie.remove();
+
+    zombie=document.createElement("div");
+    zombie.className="zombie";
+    zombie.innerText="🧟";
+    zombie.style.left=Math.random()*(window.innerWidth-80)+"px";
+    zombie.style.top=Math.random()*(window.innerHeight-350)+"px";
+    document.getElementById("game").appendChild(zombie);
+
+    setTimeout(()=>{
+        if(zombie){
+            zombie.remove();
+            life--;
+            updateHUD();
+        }
+    },4000);
+}
+
+function shoot(val){
+    shotSound();
+    if(val===answer){
+        score+=10;
+        if(zombie) zombie.remove();
+        newQuestion();
+    }else{
+        life--;
+    }
+    updateHUD();
+}
+
+function updateHUD(){
+    document.getElementById("score").innerText=score;
+    document.getElementById("life").innerText=life;
+    if(life<=0) gameOver();
+}
+
+function pauseGame(){
+    gameOn=false;
+    clearInterval(timer);
+    stopMusic();
+}
+
+function resumeGame(){
+    if(life>0){
+        gameOn=true;
+        playMusic();
+        timer=setInterval(spawnZombie, spawnSpeed);
+    }
+}
+
+function restartGame(){
+    location.reload();
+}
+
+function gameOver(){
+    gameOn=false;
+    clearInterval(timer);
+    stopMusic();
+    document.getElementById("question").innerHTML=
+      `💀 GAME OVER 💀<br>Skor Akhir: ${score}`;
+}
+</script>
+
+</body>
+</html>
